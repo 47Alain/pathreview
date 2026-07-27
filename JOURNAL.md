@@ -14,3 +14,15 @@ Schema migrations are currently only tested manually by developers before mergin
 **Setup confirmation:** [x] App runs locally at localhost:5173
 
 **Cohort ledger:** [ ] Issue added to cohort ledger
+
+<!-- Reproduction note (Week 8): Ran `docker compose down -v && docker compose up -d`
+to get a fresh Postgres volume, then `.venv/bin/alembic upgrade head`. Both migrations
+(001_initial_schema, 002_add_error_message_to_reviews) applied cleanly with no errors —
+confirming migrations are NOT currently broken. The actual gap is in CI: reviewing
+.github/workflows/ci.yml shows lint, typecheck, test-unit, test-integration, and frontend
+jobs, but none of them run migrations against a fresh database or verify the resulting
+schema matches the SQLAlchemy models. A grep for existing drift-check tooling
+("alembic check", "autogenerate", "compare") across alembic/ and scripts/ found only a
+comment in alembic/env.py referencing autogenerate support — no actual comparison logic
+exists. This confirms issue #129's gap is real: nothing in CI would catch a migration
+that fails to apply or that drifts from the models. -->
