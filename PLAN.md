@@ -96,6 +96,29 @@ Files I expect to touch or create:
    `vector-db` (Chroma) and Redis, I need to confirm the validation script only depends
    on Postgres and doesn't accidentally require the other services to be up, which would
    make the CI job flakier than necessary.
+4. **Module name collision with the project's own alembic/ directory.** Discovered
+   during implementation: importing `alembic.autogenerate` at module load time in
+   `scripts/validate_migrations.py` caused `ModuleNotFoundError: No module named
+   'alembic.autogenerate'` under pytest — the project's own migrations folder
+   (also named `alembic/`) was being resolved instead of the installed pip package.
+   Fixed by moving alembic/sqlalchemy/core imports to be local to the functions that
+   need them, so pure functions can be imported and unit tested without triggering
+   the collision.
+
+5. **Redundant UniqueConstraint on users.email (real drift, not a false positive).**
+   Running the drift checker against a fresh migrated database found that
+   migration 001 creates both an explicit UniqueConstraint and a separate unique
+   index on users.email, while the model only expects a unique index. Added
+   migration 003 to drop the redundant constraint, bringing the schema back in
+   line with core/models/user.py. Uniqueness enforcement on email is unaffected
+   (the unique index remains).
+
+6. **Alembic migration files require `# type: ignore[attr-defined]` on the `from
+   alembic import op` import.** Discovered when the pre-commit mypy hook flagged
+   `Module "alembic" has no attribute "op"` on the new migration — existing
+   migrations (001, 002) already carry this same suppression comment as an
+   established project convention, since `op` is a dynamically-created proxy mypy
+   can't resolve. Matched the existing pattern.
 
 ### Edge cases
 - **A migration that fails midway through (partial apply):** the script should exit
